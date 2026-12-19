@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>团队架构-35天提醒</title>
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#17202a;--muted:#66727f;--line:#c9d4de;--accent:#0f766e;--accent-soft:#e0f2f0;--ok:#15803d;--ok-bg:#e7f6ec;--warn:#b45309;--warn-bg:#fef3c7;--warn-pill:#f5c518;--bad:#b91c1c;--bad-bg:#fee2e2;--bad-pill:#d92d20;--pending:#7c8794;--pending-bg:#f1f3f5}
+@media(prefers-color-scheme:dark){:root{--bg:#101418;--card:#1a2027;--ink:#e8edf2;--muted:#9aa7b4;--line:#3a4653;--accent:#2dd4bf;--accent-soft:#123b36;--ok:#4ade80;--ok-bg:#14301f;--warn:#fbbf24;--warn-bg:#38300f;--bad:#ff9d94;--bad-bg:#3a1a1a;--pending:#8b98a5;--pending-bg:#222a32}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:8px 8px calc(10px + env(safe-area-inset-bottom,0px));min-height:100dvh;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer}input,select,textarea{font:inherit;color:var(--ink)}
+.top{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 9px}
+.today{font-size:15px;font-weight:800;white-space:nowrap}
+.chips{display:flex;gap:5px;flex:1;justify-content:flex-end;flex-wrap:nowrap;overflow:hidden}
+.chip{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 8px;font-size:12.5px;white-space:nowrap;min-height:32px}
+.chip.warn{border-color:var(--warn-pill);background:var(--warn-bg);color:var(--warn);font-weight:700}
+.chip.bad{border-color:var(--bad-pill);background:var(--bad-bg);color:var(--bad);font-weight:700}
+.chip.active{outline:2px solid var(--accent);font-weight:800}
+.add-main{border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:800;padding:7px 11px;font-size:14px;min-height:36px;white-space:nowrap}
+@media(prefers-color-scheme:dark){.add-main{color:#06231f}}
+.legend{font-size:11.5px;color:var(--muted);padding:5px 4px 2px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;vertical-align:-1px;margin:0 2px 0 7px}.dot:first-child{margin-left:0}
+.dot.ok{background:var(--ok)}.dot.y{background:var(--warn-pill)}.dot.r{background:var(--bad-pill)}.dot.g{background:var(--pending)}
+.tree{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:5px 7px;flex:1}
+.row{display:flex;align-items:center;gap:7px;width:100%;text-align:left;border:0;background:none;color:var(--ink);padding:1.5px 4px;border-radius:8px;min-height:32px;position:relative}
+.row:active{background:var(--accent-soft)}
+.guides{display:flex;flex:none}
+.g{width:17px;align-self:stretch;position:relative}
+.g::before{content:"";position:absolute;left:8px;top:-4px;bottom:-4px;border-left:2px solid var(--line)}
+.g.last::before{bottom:50%}
+.g.branch::after{content:"";position:absolute;left:8px;top:50%;width:9px;border-top:2px solid var(--line)}
+.g.none::before{display:none}
+.name{font-size:17px;font-weight:800;white-space:nowrap}
+.name.root{font-size:19px}
+.start{font-size:12px;color:var(--muted);white-space:nowrap}
+.spacer{flex:1}
+.badge{flex:none;border-radius:999px;padding:4px 10px;font-weight:900;font-size:15px;background:var(--ok);color:#fff;min-width:74px;text-align:center}
+.badge.warn{background:var(--warn-pill);color:#3d2f00}
+.badge.bad{background:var(--bad-pill);color:#fff}
+.badge.pending{background:var(--pending-bg);color:var(--pending);border:1.5px dashed var(--pending);font-size:13px}
+.row.warn{background:var(--warn-bg)}.row.bad{background:var(--bad-bg)}
+.row.pending .name{color:var(--pending)}
+.kids{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.foot{display:flex;gap:6px;margin-top:7px}
+.foot button{flex:1;border:1.5px solid var(--line);background:var(--card);color:var(--muted);border-radius:9px;padding:7px 4px;font-size:13px;min-height:38px}
+.foot button.danger{color:var(--bad)}
+.rule{font-size:11.5px;color:var(--muted);line-height:1.6;padding:6px 4px 0}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+.overlay{display:none;position:fixed;inset:0;background:rgba(10,15,20,.55);z-index:50;align-items:flex-end;justify-content:center}
+.overlay.show{display:flex}
+.sheet{background:var(--card);color:var(--ink);width:100%;max-width:560px;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom,0px))}
+@media(min-width:640px){.overlay{align-items:center;padding:20px}.sheet{border-radius:20px}}
+.sheet h2{font-size:21px;margin:0 0 6px}.sheet .sub{font-size:14.5px;color:var(--muted);line-height:1.75;margin:0 0 14px}
+.detail{font-size:16px;line-height:2;background:var(--bg);border-radius:12px;padding:10px 14px;margin-bottom:14px}
+.detail b{font-size:18px}
+.field{margin-bottom:14px}.field label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.field input,.field select,.field textarea{width:100%;border:1.5px solid var(--line);border-radius:11px;background:var(--card);padding:11px 12px;font-size:16px;min-height:48px}
+.field textarea{min-height:130px;font-size:13px;word-break:break-all}
+.field input:disabled{opacity:.4}
+.seg{display:flex;gap:8px;margin-bottom:8px}.seg button{flex:1;border:1.5px solid var(--line);background:var(--card);color:var(--muted);border-radius:11px;padding:11px;font-size:15px;min-height:48px}
+.seg button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:700}
+.err{display:none;color:var(--bad);font-size:14px;margin:0 0 12px}.err.show{display:block}
+.sheet-btns{display:flex;gap:10px;margin-top:6px}.sheet-btns button{flex:1;border-radius:12px;padding:13px 6px;font-size:16px;font-weight:800;min-height:52px}
+.btn-cancel{border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+.btn-ok{border:0;background:var(--accent);color:#fff}.btn-danger{border:0;background:var(--bad-pill);color:#fff}
+@media(prefers-color-scheme:dark){.btn-ok{color:#06231f}}
+.toast{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:60;background:var(--ink);color:var(--bg);border-radius:999px;padding:11px 20px;font-size:15px;max-width:88vw;text-align:center}
+.toast.show{display:block}
+
+.viewswitch{display:flex;gap:8px;margin-top:8px}
+.viewswitch button{flex:1;border:2px solid var(--line);background:var(--card);color:var(--muted);border-radius:12px;padding:12px 6px;font-size:17px;font-weight:800;min-height:52px}
+.viewswitch button.on{border-color:var(--accent);background:var(--accent);color:#fff}
+@media(prefers-color-scheme:dark){.viewswitch button.on{color:#06231f}}
+.orgwrap{overflow:hidden;position:relative}
+.orginner{transform-origin:top left;display:inline-block;padding:14px 10px 6px}
+.orginner ul{display:flex;justify-content:center;position:relative;padding:22px 0 0;margin:0;list-style:none}
+.orginner>ul{padding-top:0}
+.orginner li{position:relative;padding:20px 1.5px 0;text-align:center;list-style:none}
+.orginner>ul>li{padding-top:0}
+.orginner li::before,.orginner li::after{content:"";position:absolute;top:0;right:50%;border-top:2.5px solid var(--line);width:50%;height:22px}
+.orginner li::after{right:auto;left:50%;border-left:2.5px solid var(--line)}
+.orginner li:only-child::before,.orginner li:only-child::after{display:none}
+.orginner li:only-child{padding-top:22px}
+.orginner>ul>li::before,.orginner>ul>li::after{display:none}
+.orginner li:first-child::before,.orginner li:last-child::after{border:0 none}
+.orginner li:last-child::before{border-right:2.5px solid var(--line);border-radius:0 8px 0 0}
+.orginner li:first-child::after{border-radius:8px 0 0 0}
+.orginner ul ul::before{content:"";position:absolute;top:0;left:50%;border-left:2.5px solid var(--line);width:0;height:22px}
+.node{display:inline-flex;flex-direction:column;align-items:center;gap:3px;border:2.5px solid var(--ok);background:var(--card);color:var(--ink);border-radius:12px;padding:5px 4px;min-width:60px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.node:active{background:var(--accent-soft)}
+.node .nname{font-size:16px;font-weight:900;white-space:nowrap;line-height:1.15}
+.node .nstart{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.node .badge{white-space:nowrap;min-width:0;padding:1px 6px;font-size:13px}
+.node.warn{border-color:var(--warn-pill);background:var(--warn-bg)}
+.node.bad{border-color:var(--bad-pill);background:var(--bad-bg)}
+.node.pending{border-color:var(--pending);border-style:dashed;background:var(--pending-bg)}
+.node.pending .nname{color:var(--pending)}
+</style>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f766e"><link rel="apple-touch-icon" href="icon.svg"></head>
+<body>
+<main>
+  <div class="top">
+    <div class="today" id="todayLine">12月19日</div>
+    <div class="chips" id="chips"><button type="button" class="chip active" data-filter="all">全部19</button><button type="button" class="chip warn" data-filter="warn">快到期5</button><button type="button" class="chip bad" data-filter="bad">超期0</button><button type="button" class="chip" data-filter="pending">待开始1</button></div>
+    <button class="add-main" id="addBtn" type="button">＋加人</button>
+  </div>
+  <div class="viewswitch">
+    <button type="button" id="viewList" class="on">一屏看全</button>
+    <button type="button" id="viewOrg">横向架构图</button>
+  </div>
+  <div class="legend"><span class="dot ok"></span>正常<span class="dot y"></span>剩5天内<span class="dot r"></span>剩3天内/超期<span class="dot g"></span>待开始 · 点任意人看详情和操作</div>
+  <div class="tree" id="listWrap"><button type="button" class="row " data-person="p1"><span class="guides"></span><span class="name root">彭雅平</span><span class="start">10/18开始</span><span class="kids">下级4</span><span class="spacer"></span><span class="badge ">剩30天</span></button><button type="button" class="row warn" data-person="p2"><span class="guides"><span class="g branch"></span></span><span class="name">彭雅静</span><span class="start">10/18开始</span><span class="kids">下级4</span><span class="spacer"></span><span class="badge warn">剩5天</span></button><button type="button" class="row warn" data-person="p3"><span class="guides"><span class="g"></span><span class="g branch"></span></span><span class="name">郭永</span><span class="start">11/19开始</span><span class="kids">下级1</span><span class="spacer"></span><span class="badge warn">剩5天</span></button><button type="button" class="row pending" data-person="p4"><span class="guides"><span class="g"></span><span class="g"></span><span class="g branch last"></span></span><span class="name">彭剑峰</span><span class="spacer"></span><span class="badge pending">待开始</span></button><button type="button" class="row " data-person="p5"><span class="guides"><span class="g"></span><span class="g branch"></span></span><span class="name">张建龙</span><span class="start">10/14开始</span><span class="kids">下级2</span><span class="spacer"></span><span class="badge ">剩16天</span></button><button type="button" class="row bad" data-person="p6"><span class="guides"><span class="g"></span><span class="g"></span><span class="g branch"></span></span><span class="name">刘金山</span><span class="start">11/16开始</span><span class="spacer"></span><span class="badge bad">剩2天</span></button><button type="button" class="row " data-person="p7"><span class="guides"><span class="g"></span><span class="g"></span><span class="g branch last"></span></span><span class="name">李红美</span><span class="start">11/30开始</span><span class="spacer"></span><span class="badge ">剩16天</span></button><button type="button" class="row " data-person="p8"><span class="guides"><span class="g"></span><span class="g branch"></span></span><span class="name">彭雅芳</span><span class="start">10/21开始</span><span class="kids">下级1</span><span class="spacer"></span><span class="badge ">剩7天</span></button><button type="button" class="row " data-person="p9"><span class="guides"><span class="g"></span><span class="g"></span><span class="g branch last"></span></span><span class="name">郭述芹</span><span class="start">11/21开始</span><span class="spacer"></span><span class="badge ">剩7天</span></button><button type="button" class="row " data-person="p10"><span class="guides"><span class="g"></span><span class="g branch last"></span></span><span class="name">姚翠丽</span><span class="start">10/19开始</span><span class="kids">下级3</span><span class="spacer"></span><span class="badge ">剩32天</span></button><button type="button" class="row " data-person="p11"><span class="guides"><span class="g"></span><span class="g none"></span><span class="g branch"></span></span><span class="name">沈红美</span><span class="start">12/09开始</span><span class="spacer"></span><span class="badge ">剩25天</span></button><button type="button" class="row " data-person="p12"><span class="guides"><span class="g"></span><span class="g none"></span><span class="g branch"></span></span><span class="name">屈志国</span><span class="start">11/05开始</span><span class="kids">下级1</span><span class="spacer"></span><span class="badge ">剩17天</span></button><button type="button" class="row " data-person="p13"><span class="guides"><span class="g"></span><span class="g none"></span><span class="g"></span><span class="g branch last"></span></span><span class="name">张冠泽</span><span class="start">12/01开始</span><span class="spacer"></span><span class="badge ">剩17天</span></button><button type="button" class="row " data-person="p14"><span class="guides"><span class="g"></span><span class="g none"></span><span class="g branch last"></span></span><span class="name">康文君</span><span class="start">12/16开始</span><span class="spacer"></span><span class="badge ">剩32天</span></button><button type="button" class="row bad" data-person="p15"><span class="guides"><span class="g branch"></span></span><span class="name">薄永俊</span><span class="start">10/19开始</span><span class="kids">下级1</span><span class="spacer"></span><span class="badge bad">剩3天</span></button><button type="button" class="row bad" data-person="p16"><span class="guides"><span class="g"></span><span class="g branch last"></span></span><span class="name">马子博</span><span class="start">11/17开始</span><span class="spacer"></span><span class="badge bad">剩3天</span></button><button type="button" class="row " data-person="p17"><span class="guides"><span class="g branch"></span></span><span class="name">唐云新</span><span class="start">11/17开始</span><span class="kids">下级1</span><span class="spacer"></span><span class="badge ">剩31天</span></button><button type="button" class="row " data-person="p18"><span class="guides"><span class="g"></span><span class="g branch last"></span></span><span class="name">郑彩东</span><span class="start">12/15开始</span><span class="spacer"></span><span class="badge ">剩31天</span></button><button type="button" class="row " data-person="p19"><span class="guides"><span class="g branch last"></span></span><span class="name">沈雨生</span><span class="start">12/14开始</span><span class="spacer"></span><span class="badge ">剩30天</span></button></div>
+  <div class="foot">
+    <button type="button" id="exportBtn">导出备份</button>
+    <button type="button" id="importBtn">导入备份</button>
+    <button type="button" class="danger" id="resetBtn">恢复初始</button>
+  </div>
+  <p class="rule">35天从「本人与直接下级中最近的开始日期」起算：下面加新人，上级倒计时按新人开始日重置。待开始不算倒计时。数据存在本机浏览器，换手机前先导出备份。</p>
+</main>
+<div class="overlay" id="overlay"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileInput" accept=".json,application/json,text/plain" hidden>
+<script>
+"use strict";
+var STORE_KEY="team35_v2",OLD_STORE_KEY="team35_v1",DAY=86400000;
+var INITIAL=[
+{id:"p1",name:"彭雅平",start:"2026-10-18",parentId:null},
+{id:"p2",name:"彭雅静",start:"2026-10-18",parentId:"p1"},
+{id:"p3",name:"郭永",start:"2026-11-19",parentId:"p2"},
+{id:"p4",name:"彭剑峰",start:null,parentId:"p3"},
+{id:"p5",name:"张建龙",start:"2026-10-14",parentId:"p2"},
+{id:"p6",name:"刘金山",start:"2026-11-16",parentId:"p5"},
+{id:"p7",name:"李红美",start:"2026-11-30",parentId:"p5"},
+{id:"p8",name:"彭雅芳",start:"2026-10-21",parentId:"p2"},
+{id:"p9",name:"郭述芹",start:"2026-11-21",parentId:"p8"},
+{id:"p10",name:"姚翠丽",start:"2026-10-19",parentId:"p2"},
+{id:"p11",name:"沈红美",start:"2026-12-09",parentId:"p10"},
+{id:"p12",name:"屈志国",start:"2026-11-05",parentId:"p10"},
+{id:"p13",name:"张冠泽",start:"2026-12-01",parentId:"p12"},
+{id:"p14",name:"康文君",start:"2026-12-16",parentId:"p10"},
+{id:"p15",name:"薄永俊",start:"2026-10-19",parentId:"p1"},
+{id:"p16",name:"马子博",start:"2026-11-17",parentId:"p15"},
+{id:"p17",name:"唐云新",start:"2026-11-17",parentId:"p1"},
+{id:"p18",name:"郑彩东",start:"2026-12-15",parentId:"p17"},
+{id:"p19",name:"沈雨生",start:"2026-12-14",parentId:"p1"}];
+var people=load(),filter="all",view="list";
+function clone(x){return JSON.parse(JSON.stringify(x));}
+function storageGet(key){try{return window.localStorage.getItem(key);}catch(e){return null;}}
+function storageSet(key,val){try{window.localStorage.setItem(key,val);}catch(e){}}
+function validPeople(p){
+ if(!p||!p.length)return null;
+ var hasRoot=p.some(function(x){return!x.parentId;});
+ return hasRoot?p:null;
+}
+function load(){
+ var keys=[STORE_KEY,OLD_STORE_KEY];
+ for(var i=0;i<keys.length;i++){
+  var r=storageGet(keys[i]);
+  if(!r)continue;
+  try{
+   var raw=JSON.parse(r);
+   var rawArr=Array.isArray(raw)?raw:(raw&&Array.isArray(raw.people)?raw.people:null);
+   if(!rawArr||!rawArr.length||!rawArr.some(function(x){return x&&!x.parentId;}))continue;
+   var p=validPeople(sanitize(raw));
+   if(p){
+    if(keys[i]!==STORE_KEY)storageSet(STORE_KEY,JSON.stringify(p));
+    return p;
+   }
+  }catch(e){}
+ }
+ var init=clone(INITIAL);
+ storageSet(STORE_KEY,JSON.stringify(init));
+ return init;
+}
+function save(){storageSet(STORE_KEY,JSON.stringify(people));}
+function sanitize(data){
+ var arr=Array.isArray(data)?data:(data&&Array.isArray(data.people)?data.people:null);
+ if(!arr)return null;
+ var seen={},out=[];
+ for(var i=0;i<arr.length;i++){var p=arr[i];
+  if(!p||typeof p.name!=="string"||!p.name.trim())continue;
+  var id=String(p.id||("x"+i)).replace(/[^A-Za-z0-9_-]/g,"")||("x"+i);
+  while(seen[id])id+="_";seen[id]=true;
+  var start=(typeof p.start==="string"&&parseDate(p.start))?p.start:null;
+  out.push({id:id,name:p.name.trim(),start:start,parentId:p.parentId==null?null:String(p.parentId).replace(/[^A-Za-z0-9_-]/g,"")});}
+ if(!out.length)return null;
+ var ids={};out.forEach(function(p){ids[p.id]=true;});
+ out.forEach(function(p){if(p.parentId&&!ids[p.parentId])p.parentId=null;});
+ out.forEach(function(p){var cur=p,guard=0,chain={};
+  while(cur&&cur.parentId&&guard++<out.length+2){
+   if(chain[cur.id]){p.parentId=null;break;}
+   chain[cur.id]=true;
+   cur=out.filter(function(q){return q.id===cur.parentId;})[0];
+   if(cur&&cur.id===p.id){p.parentId=null;break;}}});
+ return out;
+}
+function parseDate(s){if(!s)return null;var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s);if(!m)return null;
+ var t=Date.UTC(+m[1],+m[2]-1,+m[3]),d=new Date(t);
+ return(d.getUTCFullYear()===+m[1]&&d.getUTCMonth()===+m[2]-1&&d.getUTCDate()===+m[3])?t:null;}
+function fmtDate(t){var d=new Date(t);function p(n){return(n<10?"0":"")+n;}
+ return d.getUTCFullYear()+"-"+p(d.getUTCMonth()+1)+"-"+p(d.getUTCDate());}
+function shortDate(s){return s?s.slice(5).replace("-","/"):"";}
+function todayMs(){var n=new Date();return Date.UTC(n.getFullYear(),n.getMonth(),n.getDate());}
+function byId(id){return people.filter(function(p){return p.id===id;})[0]||null;}
+function childrenOf(id){return people.filter(function(p){return p.parentId===id;});}
+function descendantsOf(id){var out=[],stack=childrenOf(id).slice();
+ while(stack.length){var c=stack.pop();out.push(c);childrenOf(c.id).forEach(function(k){stack.push(k);});}return out;}
+function infoOf(p,today){
+ var kids=childrenOf(p.id);
+ var info={person:p,kids:kids,status:"pending",startedDays:null,remaining:null,base:null,baseFrom:null,deadline:null};
+ var startMs=parseDate(p.start);
+ if(startMs===null)return info;
+ if(startMs>today){info.status="future";info.startsIn=Math.round((startMs-today)/DAY);return info;}
+ info.startedDays=Math.round((today-startMs)/DAY);
+ var base=startMs,baseFrom=null;
+ kids.forEach(function(k){var km=parseDate(k.start);
+  if(km!==null&&km<=today&&km>base){base=km;baseFrom=k;}});
+ info.base=base;info.baseFrom=baseFrom;info.deadline=base+35*DAY;
+ info.remaining=Math.round((info.deadline-today)/DAY);
+ info.status=info.remaining<0?"over":info.remaining<=3?"bad":info.remaining<=5?"warn":"ok";
+ return info;
+}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+function badgeHtml(info){
+ if(info.status==="pending")return'<span class="badge pending">待开始</span>';
+ if(info.status==="future")return'<span class="badge pending">'+info.startsIn+'天后开始</span>';
+ if(info.status==="over")return'<span class="badge bad">超期'+(-info.remaining)+'天</span>';
+ if(info.remaining===0)return'<span class="badge bad">今天截止</span>';
+ var cls=info.status==="warn"?"warn":info.status==="bad"?"bad":"";
+ return'<span class="badge '+cls+'">剩'+info.remaining+'天</span>';
+}
+function rowCls(info){
+ return info.status==="warn"?"warn":(info.status==="bad"||info.status==="over")?"bad":
+ (info.status==="pending"||info.status==="future")?"pending":"";
+}
+function rowHtml(info,guides,isRoot){
+ var p=info.person;
+ return'<button type="button" class="row '+rowCls(info)+'" data-person="'+esc(p.id)+'">'
+ +'<span class="guides">'+guides+'</span>'
+ +'<span class="name'+(isRoot?" root":"")+'">'+esc(p.name)+'</span>'
+ +(p.start?'<span class="start">'+shortDate(p.start)+'开始</span>':"")
+ +(info.kids.length?'<span class="kids">下级'+info.kids.length+'</span>':"")
+ +'<span class="spacer"></span>'+badgeHtml(info)+'</button>';
+}
+function treeHtml(today){
+ var visited={},html="";
+ function node(p,prefix,isLast,isRoot){
+  if(visited[p.id])return;visited[p.id]=true;
+  var guides="";
+  prefix.forEach(function(cont){guides+='<span class="g'+(cont?"":" none")+'"></span>';});
+  if(!isRoot)guides+='<span class="g branch'+(isLast?" last":"")+'"></span>';
+  html+=rowHtml(infoOf(p,today),guides,isRoot);
+  var kids=childrenOf(p.id);
+  kids.forEach(function(k,i){
+   node(k,isRoot?[]:prefix.concat([!isLast]),i===kids.length-1,false);});
+ }
+ var roots=people.filter(function(p){return!p.parentId||!byId(p.parentId);});
+ roots.forEach(function(p,i){node(p,[],i===roots.length-1,true);});
+ people.forEach(function(p){if(!visited[p.id])node(p,[],true,true);});
+ return html;
+}
+function flatHtml(today){
+ var list=people.map(function(p){return infoOf(p,today);}).filter(function(info){
+  if(filter==="warn")return info.status==="warn"||info.status==="bad";
+  if(filter==="bad")return info.status==="over";
+  if(filter==="pending")return info.status==="pending"||info.status==="future";
+  return true;});
+ list.sort(function(a,b){return(a.remaining===null?9999:a.remaining)-(b.remaining===null?9999:b.remaining);});
+ if(!list.length)return'<div class="empty">'+(filter==="warn"?"没有快到期的人。":filter==="bad"?"没有已超期的人。":"没有待开始的人。")+'</div>';
+ return list.map(function(info){return rowHtml(info,"",false);}).join("");
+}
+
+function nodeHtml(info){
+ var p=info.person;
+ return'<button type="button" class="node '+rowCls(info)+'" data-person="'+esc(p.id)+'">'
+ +'<span class="nname">'+esc(p.name)+'</span>'
+ +badgeHtml(info)+'</button>';
+}
+function orgHtml(today){
+ var visited={};
+ function node(p){
+  if(visited[p.id])return"";visited[p.id]=true;
+  var kids=childrenOf(p.id),inner=nodeHtml(infoOf(p,today));
+  if(kids.length)inner+="<ul>"+kids.map(node).join("")+"</ul>";
+  return"<li>"+inner+"</li>";
+ }
+ var roots=people.filter(function(p){return!p.parentId||!byId(p.parentId);});
+ var html="<ul>"+roots.map(node).join("");
+ people.forEach(function(p){if(!visited[p.id])html+=node(p);});
+ return html+"</ul>";
+}
+function fitOrg(){
+ var wrap=document.getElementById("orgWrap"),inner=document.getElementById("orgInner");
+ if(!wrap||!inner)return;
+ inner.style.transform="none";wrap.style.height="auto";
+ var avail=wrap.clientWidth,natural=inner.scrollWidth,h=inner.scrollHeight;
+ var scale=natural>avail?avail/natural:1;
+ inner.style.transform="scale("+scale+")";
+ wrap.style.height=Math.ceil(h*scale+4)+"px";
+}
+function render(){
+ var today=todayMs(),now=new Date();
+ document.getElementById("todayLine").textContent=(now.getMonth()+1)+"月"+now.getDate()+"日";
+ var counts={warn:0,over:0,pending:0};
+ people.forEach(function(p){var s=infoOf(p,today).status;
+  if(s==="warn"||s==="bad")counts.warn++;
+  else if(s==="over")counts.over++;
+  else if(s==="pending"||s==="future")counts.pending++;});
+ var chips=[
+  {key:"all",cls:"",label:"全部"+people.length},
+  {key:"warn",cls:"warn",label:"快到期"+counts.warn},
+  {key:"bad",cls:"bad",label:"超期"+counts.over},
+  {key:"pending",cls:"",label:"待开始"+counts.pending}];
+ document.getElementById("chips").innerHTML=chips.map(function(c){
+  return'<button type="button" class="chip '+c.cls+(filter===c.key?" active":"")+'" data-filter="'+c.key+'">'+c.label+'</button>';}).join("");
+ var wrap=document.getElementById("listWrap");
+ document.getElementById("viewList").className=view==="list"?"on":"";
+ document.getElementById("viewOrg").className=view==="org"?"on":"";
+ if(view==="org"){
+  wrap.innerHTML='<div class="orgwrap" id="orgWrap"><div class="orginner" id="orgInner">'+orgHtml(today)+"</div></div>";
+  requestAnimationFrame(fitOrg);
+ }else wrap.innerHTML=filter==="all"?treeHtml(today):flatHtml(today);
+}
+var overlay=document.getElementById("overlay"),sheet=document.getElementById("sheet");
+function openSheet(html){sheet.innerHTML=html;overlay.className="overlay show";}
+function closeSheet(){overlay.className="overlay";sheet.innerHTML="";}
+overlay.addEventListener("click",function(e){if(e.target===overlay)closeSheet();});
+var toastTimer=null;
+function toast(msg){var t=document.getElementById("toast");t.textContent=msg;t.className="toast show";
+ clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.className="toast";},2600);}
+function openDetail(p){
+ var today=todayMs(),info=infoOf(p,today);
+ var par=p.parentId?byId(p.parentId):null;
+ var lines=[];
+ lines.push("上级：<b>"+(par?esc(par.name):"无（顶层）")+"</b>");
+ if(info.status==="pending")lines.push("状态：<b>待开始</b>，不算倒计时");
+ else if(info.status==="future")lines.push("开始日期：<b>"+esc(p.start)+"</b>，还有 "+info.startsIn+" 天");
+ else{
+  lines.push("开始日期：<b>"+esc(p.start)+"</b>，已开始 "+info.startedDays+" 天");
+  lines.push("35天截止：<b>"+fmtDate(info.deadline)+"</b>");
+  lines.push(info.remaining<0?"状态：<b>已超期 "+(-info.remaining)+" 天</b>":
+   info.remaining===0?"状态：<b>今天截止</b>":"状态：<b>还剩 "+info.remaining+" 天</b>");
+  lines.push(info.baseFrom?"续人："+fmtDate(info.base)+"（"+esc(info.baseFrom.name)+" 开始）":"续人：暂无，按本人开始日期算");
+ }
+ lines.push("直接下级：<b>"+(info.kids.length?info.kids.map(function(k){return esc(k.name);}).join("、"):"无")+"</b>");
+ openSheet("<h2>"+esc(p.name)+"</h2>"
+  +'<div class="detail">'+lines.join("<br>")+"</div>"
+  +'<div class="sheet-btns"><button type="button" class="btn-ok" id="dAdd">＋加下级</button>'
+  +'<button type="button" class="btn-cancel" id="dEdit">改日期</button>'
+  +'<button type="button" class="btn-danger" id="dKick">踢人</button></div>'
+  +'<div class="sheet-btns" style="margin-top:10px"><button type="button" class="btn-cancel" id="dClose">关闭</button></div>');
+ document.getElementById("dClose").onclick=closeSheet;
+ document.getElementById("dAdd").onclick=function(){openAdd(p.id);};
+ document.getElementById("dEdit").onclick=function(){openEditDate(p);};
+ document.getElementById("dKick").onclick=function(){openKick(p);};
+}
+function parentOptions(selectedId,excludeIds){
+ var opts=['<option value=""'+(!selectedId?" selected":"")+'>无上级（顶层）</option>'];
+ var visited={};
+ function walk(p,depth){
+  if(visited[p.id])return;visited[p.id]=true;
+  if(!excludeIds[p.id]){
+   var indent="";for(var i=0;i<depth;i++)indent+="　";
+   opts.push('<option value="'+esc(p.id)+'"'+(p.id===selectedId?" selected":"")+">"+indent+esc(p.name)+"</option>");}
+  childrenOf(p.id).forEach(function(k){walk(k,depth+1);});
+ }
+ people.filter(function(p){return!p.parentId||!byId(p.parentId);}).forEach(function(p){walk(p,0);});
+ people.forEach(function(p){walk(p,0);});
+ return opts.join("");
+}
+function segHtml(pending){
+ return'<div class="seg" id="seg">'
+ +'<button type="button" data-seg="started" class="'+(pending?"":"on")+'">已开始</button>'
+ +'<button type="button" data-seg="pending" class="'+(pending?"on":"")+'">待开始（无日期）</button></div>';
+}
+function bindSeg(initialPending){
+ var state={pending:initialPending},seg=document.getElementById("seg"),dateInput=document.getElementById("dateInput");
+ function sync(){seg.querySelectorAll("button").forEach(function(b){
+   b.className=(b.getAttribute("data-seg")==="pending")===state.pending?"on":"";});
+  dateInput.disabled=state.pending;}
+ seg.querySelectorAll("button").forEach(function(b){
+  b.onclick=function(){state.pending=b.getAttribute("data-seg")==="pending";sync();};});
+ sync();return state;
+}
+function openAdd(presetParentId){
+ openSheet("<h2>加人</h2>"
+  +'<p class="sub">开始日期填第一天买单那天。加到某人下面后，那人的35天倒计时按新人开始日期重新算。</p>'
+  +'<div class="field"><label for="nameInput">姓名</label><input type="text" id="nameInput" placeholder="输入姓名" autocomplete="off"></div>'
+  +'<div class="field"><label>开始状态</label>'+segHtml(false)
+  +'<input type="date" id="dateInput" value="'+fmtDate(todayMs())+'"></div>'
+  +'<div class="field"><label for="parentSelect">上级</label><select id="parentSelect">'+parentOptions(presetParentId||null,{})+"</select></div>"
+  +'<p class="err" id="err"></p>'
+  +'<div class="sheet-btns"><button type="button" class="btn-cancel" id="cancelBtn">取消</button>'
+  +'<button type="button" class="btn-ok" id="okBtn">添加</button></div>');
+ var seg=bindSeg(false);
+ document.getElementById("cancelBtn").onclick=closeSheet;
+ document.getElementById("okBtn").onclick=function(){
+  var name=document.getElementById("nameInput").value.trim(),err=document.getElementById("err");
+  if(!name){err.textContent="先填姓名。";err.className="err show";return;}
+  var start=null;
+  if(!seg.pending){start=document.getElementById("dateInput").value;
+   if(!parseDate(start)){err.textContent="开始日期没填对，重新选一下。";err.className="err show";return;}}
+  people.push({id:"u"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36),
+   name:name,start:start,parentId:document.getElementById("parentSelect").value||null});
+  save();filter="all";closeSheet();render();toast("已添加 "+name);};
+ setTimeout(function(){document.getElementById("nameInput").focus();},60);
+}
+function openEditDate(p){
+ var pending=!p.start;
+ openSheet("<h2>改日期 · "+esc(p.name)+"</h2>"
+  +'<p class="sub">开始日期是第一天买单那天，改完倒计时马上重算；设为待开始后不算倒计时。</p>'
+  +'<div class="field"><label>开始状态</label>'+segHtml(pending)
+  +'<input type="date" id="dateInput" value="'+(p.start||fmtDate(todayMs()))+'"></div>'
+  +'<p class="err" id="err"></p>'
+  +'<div class="sheet-btns"><button type="button" class="btn-cancel" id="cancelBtn">取消</button>'
+  +'<button type="button" class="btn-ok" id="okBtn">保存</button></div>');
+ var seg=bindSeg(pending);
+ document.getElementById("cancelBtn").onclick=closeSheet;
+ document.getElementById("okBtn").onclick=function(){
+  if(seg.pending)p.start=null;
+  else{var v=document.getElementById("dateInput").value;
+   if(!parseDate(v)){var err=document.getElementById("err");
+    err.textContent="日期没填对，重新选一下。";err.className="err show";return;}
+   p.start=v;}
+  save();closeSheet();render();toast(p.name+" 的日期已更新");};
+}
+function openKick(p){
+ var kids=childrenOf(p.id),exclude={};exclude[p.id]=true;
+ descendantsOf(p.id).forEach(function(d){exclude[d.id]=true;});
+ var sub,moveField="";
+ if(kids.length){
+  sub="只踢掉「"+esc(p.name)+"」本人，他下面的 "+kids.length+" 人（"
+   +kids.map(function(k){return esc(k.name);}).join("、")
+   +"）不会被删，挪到下面选的人下面。默认挪到被踢人的上级。";
+  moveField='<div class="field"><label for="moveSelect">其下级挪到谁下面</label>'
+   +'<select id="moveSelect">'+parentOptions(p.parentId,exclude)+"</select></div>";
+ }else sub="「"+esc(p.name)+"」下面没有人，踢掉后就从架构里消失。";
+ openSheet("<h2>踢人 · "+esc(p.name)+"</h2>"
+  +'<p class="sub">'+sub+"</p>"+moveField
+  +'<div class="sheet-btns"><button type="button" class="btn-cancel" id="cancelBtn">取消</button>'
+  +'<button type="button" class="btn-danger" id="okBtn">确认踢掉</button></div>');
+ document.getElementById("cancelBtn").onclick=closeSheet;
+ document.getElementById("okBtn").onclick=function(){
+  if(kids.length){var target=document.getElementById("moveSelect").value||null;
+   kids.forEach(function(k){k.parentId=target;});}
+  people=people.filter(function(q){return q.id!==p.id;});
+  save();closeSheet();render();toast("已踢掉 "+p.name);};
+}
+function openExport(){
+ var json=JSON.stringify(people,null,2);
+ openSheet("<h2>导出备份</h2>"
+  +'<p class="sub">下载成文件保存，或复制下面整段文本。换手机后点「导入备份」恢复。</p>'
+  +'<div class="field"><textarea id="exportText" readonly>'+esc(json)+"</textarea></div>"
+  +'<div class="sheet-btns"><button type="button" class="btn-cancel" id="copyBtn">复制文本</button>'
+  +'<button type="button" class="btn-ok" id="downloadBtn">下载文件</button></div>'
+  +'<div class="sheet-btns" style="margin-top:10px"><button type="button" class="btn-cancel" id="closeBtn">关闭</button></div>');
+ document.getElementById("closeBtn").onclick=closeSheet;
+ document.getElementById("copyBtn").onclick=function(){
+  var ta=document.getElementById("exportText");ta.select();ta.setSelectionRange(0,ta.value.length);
+  function done(){toast("备份文本已复制");}
+  if(navigator.clipboard&&navigator.clipboard.writeText)
+   navigator.clipboard.writeText(ta.value).then(done,function(){
+    try{document.execCommand("copy");done();}catch(e){toast("复制失败，请长按文本手动复制");}});
+  else try{document.execCommand("copy");done();}catch(e){toast("复制失败，请长按文本手动复制");}};
+ document.getElementById("downloadBtn").onclick=function(){
+  try{var blob=new Blob([json],{type:"application/json"}),a=document.createElement("a");
+   a.href=URL.createObjectURL(blob);a.download="团队架构备份-"+fmtDate(todayMs())+".json";
+   document.body.appendChild(a);a.click();a.remove();
+   setTimeout(function(){URL.revokeObjectURL(a.href);},3000);toast("备份文件已下载");
+  }catch(e){toast("下载不了，请用「复制文本」保存");}};
+}
+function openImport(){
+ openSheet("<h2>导入备份</h2>"
+  +'<p class="sub">选之前导出的备份文件，或粘贴备份文本。导入会覆盖当前全部数据，建议先导出一份当前备份。</p>'
+  +'<div class="field"><button type="button" class="btn-cancel" id="pickBtn" style="width:100%;border-radius:12px;padding:13px;font-weight:700">选择备份文件</button></div>'
+  +'<div class="field"><label for="importText">或粘贴备份文本</label>'
+  +'<textarea id="importText" placeholder="把导出的备份文本粘贴到这里"></textarea></div>'
+  +'<p class="err" id="err"></p>'
+  +'<div class="sheet-btns"><button type="button" class="btn-cancel" id="cancelBtn">取消</button>'
+  +'<button type="button" class="btn-ok" id="okBtn">确认导入</button></div>');
+ document.getElementById("cancelBtn").onclick=closeSheet;
+ document.getElementById("pickBtn").onclick=function(){document.getElementById("fileInput").click();};
+ document.getElementById("okBtn").onclick=function(){
+  var err=document.getElementById("err"),text=document.getElementById("importText").value.trim();
+  if(!text){err.textContent="先选备份文件，或粘贴备份文本。";err.className="err show";return;}
+  var parsed;try{parsed=sanitize(JSON.parse(text));}catch(e){parsed=null;}
+  if(!parsed){err.textContent="这段内容不是有效的备份，检查一下再导入。";err.className="err show";return;}
+  people=parsed;save();filter="all";closeSheet();render();
+  toast("导入成功，共 "+people.length+" 人");};
+}
+document.getElementById("fileInput").addEventListener("change",function(e){
+ var file=e.target.files&&e.target.files[0];e.target.value="";if(!file)return;
+ var reader=new FileReader();
+ reader.onload=function(){var ta=document.getElementById("importText");
+  if(ta){ta.value=String(reader.result||"");toast("文件已读取，点「确认导入」");}};
+ reader.onerror=function(){toast("文件读取失败，换个文件试试");};
+ reader.readAsText(file);
+});
+function openReset(){
+ openSheet("<h2>恢复初始数据</h2>"
+  +'<p class="sub">清掉全部改动，回到最初的19人架构。恢复前建议先导出当前备份。</p>'
+  +'<div class="sheet-btns"><button type="button" class="btn-cancel" id="cancelBtn">取消</button>'
+  +'<button type="button" class="btn-danger" id="okBtn">确认恢复</button></div>');
+ document.getElementById("cancelBtn").onclick=closeSheet;
+ document.getElementById("okBtn").onclick=function(){
+  people=clone(INITIAL);save();filter="all";closeSheet();render();toast("已恢复初始数据");};
+}
+document.getElementById("addBtn").onclick=function(){openAdd(null);};
+document.getElementById("exportBtn").onclick=openExport;
+document.getElementById("importBtn").onclick=openImport;
+document.getElementById("resetBtn").onclick=openReset;
+document.getElementById("chips").addEventListener("click",function(e){
+ var btn=e.target.closest("[data-filter]");if(!btn)return;
+ filter=btn.getAttribute("data-filter");view="list";render();});
+document.getElementById("listWrap").addEventListener("click",function(e){
+ var btn=e.target.closest("[data-person]");if(!btn)return;
+ var p=byId(btn.getAttribute("data-person"));if(p)openDetail(p);});
+document.getElementById("viewList").onclick=function(){view="list";render();};
+document.getElementById("viewOrg").onclick=function(){view="org";filter="all";render();};
+window.addEventListener("resize",function(){if(view==="org")fitOrg();});
+try{
+ if(!validPeople(people)){people=clone(INITIAL);save();}
+ render();
+}catch(e){
+ try{people=clone(INITIAL);filter="all";view="list";render();}catch(e2){}
+}
+</script>
+<script>if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js");}</script></body>
+</html>
