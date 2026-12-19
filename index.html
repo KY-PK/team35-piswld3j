@@ -167,7 +167,9 @@ function load(){
    if(!rawArr||!rawArr.length||!rawArr.some(function(x){return x&&!x.parentId;}))continue;
    var p=validPeople(sanitize(raw));
    if(p){
-    if(keys[i]!==STORE_KEY)storageSet(STORE_KEY,JSON.stringify(p));
+    var migrated=false;
+    p.forEach(function(x){if(x.name==="张冠泽"){x.name="张冠军";migrated=true;}});
+    if(migrated||keys[i]!==STORE_KEY)storageSet(STORE_KEY,JSON.stringify(p));
     return p;
    }
   }catch(e){}
